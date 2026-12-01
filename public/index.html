@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wordlaunch: a daily word game where words fuel a rocket</title>
+<meta name="description" content="Wordlaunch is a free daily word game. Five words a day, twenty seconds each: type every related word you can, fuel your rocket, and see how far from Earth you fly. Compare your distance with everyone who played today.">
+<meta name="theme-color" content="#05050f">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Wordlaunch: a daily word game where words fuel a rocket">
+<meta property="og:description" content="Five words a day, twenty seconds each. Type related words, fuel your rocket and see how far from Earth you get.">
+<meta name="twitter:card" content="summary">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=Figtree:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a daily launch from Earth; mission-control labels, warm and quick.
+   IDEA: every word you type is fuel; the rocket burns it and climbs out through the solar system.
+   PICTURE: full-screen space: Earth below the launch, the Moon, the planets, Pluto, then out past the Milky Way.
+   COLOUR and TYPE: deep space black-violet, Earth blue at launch, lemon fuel, six tier colours; Chakra Petch HUD + Figtree.
+   LAYOUT: canvas fills the screen; HUD top, word card centre, input bar bottom, true-scale ruler on the right. */
+:root{color-scheme:dark;--ink:#f4f2ff;--soft:#b6b8dc;--panel:rgba(10,10,28,.84);--line:rgba(255,255,255,.16);--lem:#ffe14d;--cor:#ff7a6b;--ice:#8fe3ff}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:#05050f;color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow:hidden}
+#sky{position:fixed;inset:0;width:100%;height:100%;display:block}
+.hud{font-family:"Chakra Petch",Figtree,sans-serif}
+.top{position:fixed;top:0;left:0;right:0;display:flex;align-items:flex-start;gap:12px;padding:14px max(3vw,14px);pointer-events:none;z-index:7}
+.top>*{pointer-events:auto}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:6px 12px}
+.box small{display:block;font:500 12px "Chakra Petch",sans-serif;color:var(--soft);letter-spacing:.12em;text-transform:uppercase}
+.dist b{font:700 clamp(20px,4vw,28px)/1.1 "Chakra Petch",sans-serif;font-variant-numeric:tabular-nums;color:var(--ice)}
+.dist span{display:block;font-size:13px;color:var(--lem);font-variant-numeric:tabular-nums}
+.prog{margin:0 auto;text-align:center}
+.pips{display:flex;gap:5px;justify-content:center;margin-top:2px}
+.pip{width:20px;height:12px;border-radius:3px;background:rgba(255,255,255,.15)}
+.pip.on{outline:2px solid #fff;outline-offset:1px}
+.exit{margin-left:auto}
+button{font:700 16px "Chakra Petch",Figtree,sans-serif;border:0;border-radius:10px;min-height:44px;padding:0 18px;cursor:pointer;background:var(--lem);color:#14101f;letter-spacing:.06em}
+button.ghost{background:var(--panel);color:var(--ink);border:1px solid var(--line)}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--ice);outline-offset:2px}
+button:disabled{opacity:.4;cursor:default}
+.upper{text-transform:uppercase;letter-spacing:.14em}
+/* title page */
+.title{position:fixed;inset:0;overflow:auto;z-index:6;display:flex;flex-direction:column;align-items:center;text-align:center;padding:6vh 16px 120px}
+.title::before{content:"";position:fixed;inset:0;background:radial-gradient(ellipse at 50% 30%,rgba(5,10,40,.6),rgba(5,10,40,0) 70%);pointer-events:none;z-index:-1}
+.logo{font:700 clamp(36px,10.5vw,96px)/.95 "Chakra Petch",sans-serif;letter-spacing:.04em;margin:0;background:linear-gradient(180deg,#fff 30%,#8fe3ff);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 4px 24px rgba(143,227,255,.35))}
+.sub{font:500 15px "Chakra Petch",sans-serif;letter-spacing:.3em;text-transform:uppercase;color:var(--lem);margin:10px 0 0}
+.desc{max-width:46ch;font-size:17px;margin:18px auto 0;text-shadow:0 1px 10px #000}
+.seg{display:inline-flex;gap:6px;margin-top:12px}
+.sec .seg button{min-width:0;min-height:36px;font-size:13px;padding:0 12px}
+.seg button{min-width:120px;background:var(--panel);color:var(--ink);border:1px solid var(--line)}
+.seg button[aria-pressed=true]{background:var(--ice);color:#06142a;border-color:var(--ice)}
+.launch{display:block;width:min(420px,100%);min-height:60px;margin:12px auto 0;font-size:20px;letter-spacing:.25em;box-shadow:0 6px 30px rgba(255,225,77,.25)}
+.meta{margin-top:12px;font:500 13px "Chakra Petch",sans-serif;letter-spacing:.12em;color:var(--soft);text-transform:uppercase}
+details.how{width:min(620px,100%);margin:22px auto 0;text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:4px 16px}
+details.how summary{cursor:pointer;padding:10px 0;font:700 14px "Chakra Petch",sans-serif;letter-spacing:.14em;text-transform:uppercase}
+.tiers{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:4px 0 12px}
+.tier{display:grid;grid-template-columns:30px minmax(0,1fr);gap:2px 10px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:13px;color:var(--soft)}
+.tier .ic{width:30px;height:30px;grid-row:span 2}.tier .ic svg{width:30px;height:30px}
+.tier b{font:700 15px "Chakra Petch",sans-serif}
+input{font:inherit;font-size:16px;min-height:48px;border-radius:10px;border:1px solid var(--line);background:rgba(10,10,28,.92);color:var(--ink);padding:0 14px}
+/* play */
+.card{position:fixed;left:50%;transform:translateX(-50%);top:92px;width:min(580px,calc(100vw - 28px));background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px 20px;z-index:4;backdrop-filter:blur(6px)}
+.lab{font:500 12px "Chakra Petch",sans-serif;color:var(--ice);letter-spacing:.16em;text-transform:uppercase}
+.word{font:700 clamp(32px,7vw,48px)/1.05 "Chakra Petch",sans-serif;margin:4px 0 6px;overflow-wrap:anywhere}
+.fuel{display:flex;align-items:center;gap:10px;font:500 13px "Chakra Petch",sans-serif;letter-spacing:.1em;color:var(--soft);text-transform:uppercase}
+.tank{flex:1;height:10px;border-radius:5px;background:rgba(255,255,255,.1);overflow:hidden}
+.tank i{display:block;height:100%;width:0;background:linear-gradient(90deg,#ffb347,#ffe14d);transition:width .35s ease-out}
+.fuel b{color:var(--lem);font-size:15px;font-variant-numeric:tabular-nums;letter-spacing:0}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;max-height:28vh;overflow:auto}
+.chip{font-size:14px;padding:2px 10px;border-radius:999px;border:1px solid var(--line);background:rgba(255,255,255,.05);color:var(--soft)}
+.chip.lit{color:var(--ink);border-color:rgba(255,225,77,.6);background:rgba(255,225,77,.12)}
+.hint{font-size:14px;color:var(--soft);margin-top:6px;min-height:21px}
+.bar{position:fixed;left:50%;transform:translateX(-50%);bottom:max(18px,env(safe-area-inset-bottom));width:min(580px,calc(100vw - 28px));display:flex;gap:8px;align-items:center;justify-content:center;z-index:4}
+.ring{flex:none;width:48px;height:48px;position:relative}
+.ring svg{width:48px;height:48px;transform:rotate(-90deg)}
+.ring b{position:absolute;inset:0;display:grid;place-items:center;font:700 16px "Chakra Petch",sans-serif}
+.bar input{flex:1}
+.next{min-width:240px;min-height:54px;letter-spacing:.25em}
+.pop{position:fixed;z-index:3;font:700 18px "Chakra Petch",sans-serif;color:var(--lem);pointer-events:none;animation:pop 1s ease-out forwards;text-shadow:0 2px 10px #000}
+@keyframes pop{from{opacity:1;transform:translate(-50%,0)}to{opacity:0;transform:translate(-50%,-50px)}}
+/* between words */
+.mid{position:fixed;left:50%;top:50%;transform:translate(-50%,-46%);width:min(560px,calc(100vw - 28px));text-align:center;z-index:4}
+.mid .big-ic{width:64px;height:64px;margin:0 auto}.mid .big-ic svg{width:64px;height:64px;filter:drop-shadow(0 0 14px currentColor)}
+.mid h2{font:700 clamp(32px,8vw,52px)/1 "Chakra Petch",sans-serif;letter-spacing:.14em;text-transform:uppercase;margin:8px 0 6px;text-shadow:0 2px 20px rgba(0,0,0,.8)}
+.strip{display:flex;gap:4px;justify-content:center;align-items:center;font:500 11px "Chakra Petch",sans-serif;letter-spacing:.1em;color:var(--soft)}
+.strip i{width:22px;height:5px;border-radius:2px;opacity:.3;background:var(--tc)}.strip i.on{opacity:1;height:8px}
+.mid q{display:block;font:700 22px "Chakra Petch",sans-serif;margin-top:10px;quotes:"\201C" "\201D"}
+.mid .stat{font:500 15px "Chakra Petch",sans-serif;color:var(--lem);margin-top:6px;letter-spacing:.06em}
+.mid .flav{color:var(--soft);font-size:15px;margin-top:4px}
+.mid .rows{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:8px;margin-top:14px;text-align:left;max-height:30vh;overflow:auto}
+.rows{display:grid;gap:3px}
+.r{display:grid;grid-template-columns:20px minmax(0,1fr) auto 6.2em;gap:10px;align-items:center;font-size:15px;padding:3px 8px;border-radius:8px}
+.r em{white-space:nowrap;font-style:normal;text-align:right;font:700 15px "Chakra Petch",sans-serif;font-variant-numeric:tabular-nums}
+.r i{font-style:normal;font-size:13px;font-weight:600}
+.ic{width:20px;height:20px;display:block}.ic svg{width:20px;height:20px;display:block}
+.t5{--tc:#b77bff}.t4{--tc:#ffcf3f}.t3{--tc:#d3dae6}.t2{--tc:#d98b4f}.t1{--tc:#4fdc8c}.t0{--tc:#ff5757}
+.r .ic,.r em,.r i,.tier .ic,.tier b,.mid .big-ic,.mid h2,.res .ic,.res em{color:var(--tc)}
+.t5.r{background:rgba(183,123,255,.16)}.t0.r .w{text-decoration:line-through;color:var(--soft)}
+.count{position:fixed;inset:0;display:grid;place-items:center;z-index:4;pointer-events:none;text-align:center}
+.count b{display:block;font:700 120px/1 "Chakra Petch",sans-serif;color:var(--lem);text-shadow:0 4px 30px rgba(0,0,0,.7)}
+/* results */
+.sheet{position:fixed;inset:0;overflow:auto;z-index:6;padding:84px 14px 110px;background:linear-gradient(rgba(5,5,15,.35),rgba(5,5,15,.75))}
+.wrap{width:min(680px,100%);margin:0 auto}
+.hero{text-align:center}
+.hero .k{font:500 13px "Chakra Petch",sans-serif;letter-spacing:.16em;text-transform:uppercase;color:var(--soft)}
+.hero .huge{font:700 clamp(52px,14vw,96px)/1 "Chakra Petch",sans-serif;color:var(--ice);font-variant-numeric:tabular-nums;margin:6px 0;text-shadow:0 4px 30px rgba(143,227,255,.3)}
+.hero .w{font-size:18px}
+.dist2{margin:18px auto 0;width:min(560px,100%)}
+.dist2 svg{width:100%;height:120px;display:block;overflow:visible}
+.dist2 p{font:500 13px "Chakra Petch",sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--ice);margin:6px 0 0}
+.sec{margin-top:22px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:6px 16px 12px}
+.sec h2{font:700 14px "Chakra Petch",sans-serif;letter-spacing:.16em;text-transform:uppercase;margin:10px 0 6px}
+details.res{border-top:1px solid var(--line)}
+details.res summary{display:grid;grid-template-columns:20px 30px minmax(0,1fr) auto 14px;gap:10px;align-items:center;padding:10px 0;cursor:pointer;list-style:none}
+details.res summary::-webkit-details-marker{display:none}
+.res .n{font:500 13px "Chakra Petch",sans-serif;color:var(--soft)}
+.res .ic,.res .ic svg{width:28px;height:28px}
+.res .t{font:500 12px "Chakra Petch",sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--soft)}
+.res .a{font:700 19px "Chakra Petch",sans-serif;overflow-wrap:anywhere}
+.res em{font:700 18px "Chakra Petch",sans-serif;font-style:normal;font-variant-numeric:tabular-nums}
+.res .car{color:var(--soft);transition:transform .2s}.res[open] .car{transform:rotate(90deg)}
+.res .rows{padding:0 0 10px 30px}
+table{width:100%;border-collapse:collapse;font-size:15px}
+td,th{padding:7px 6px;border-bottom:1px solid var(--line);text-align:left}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tr.me td{color:var(--lem);font-weight:700}
+.dock{position:fixed;left:50%;transform:translateX(-50%);bottom:max(16px,env(safe-area-inset-bottom));display:flex;gap:8px;width:min(680px,calc(100vw - 28px));z-index:7}
+.dock button{flex:1;min-height:52px;letter-spacing:.18em}
+.small{font-size:13px;color:var(--soft)}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:grid;place-items:center;z-index:9;padding:16px}
+.modal .in{width:min(420px,100%);background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:22px}
+.modal h2{font:700 22px "Chakra Petch",sans-serif;margin:0 0 6px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+[hidden]{display:none!important}
+@media(max-width:600px){.card{top:80px;padding:12px 14px}.pip{width:13px}.box{padding:5px 9px}.box small{font-size:11px}.dock button{letter-spacing:.08em;padding:0 8px}.seg button{min-width:100px}}
+@media(prefers-reduced-motion:reduce){.pop{animation-duration:.01s}.tank i{transition:none}}
+@media (max-width:480px){#lbAll th:nth-child(5),#lbAll td:nth-child(5){display:none}}
+.nameNote{margin:8px auto 0;max-width:min(340px,86vw);padding:8px 12px;border-radius:10px;background:rgba(255,225,77,.12);border:1px solid rgba(255,225,77,.45);color:#ffe9a0;font-size:14px;line-height:1.4}.nameNote b{color:#ffe14d}.nameNote a{color:#8fe3ff;cursor:pointer;text-decoration:underline}
+</style>
+</head>
+<body>
+<canvas id="sky" aria-hidden="true"></canvas>
+
+<div class="top">
+  <div class="box dist" id="distBox"><small>Distance traveled</small><b id="dist">0 km</b></div>
+  <div class="box prog" id="prog" hidden><div class="pips" id="pips"></div><small id="progLab" style="margin-top:3px">Word 1 of 5</small></div>
+  <button class="ghost exit" id="exit" hidden>Exit</button>
+</div>
+
+<section class="title" id="menu">
+  <h1 class="logo">WORDLAUNCH</h1>
+  <p class="sub">Words are rocket fuel</p>
+  <p class="desc">Your rocket is on the pad and it runs on words. You get five words a day and twenty seconds for each. Type every related word you can think of: each answer adds fuel, and the closer the link, the bigger the burn. Leave Earth, pass the planets, and see if you can get out of the Milky Way.</p>
+  <div style="margin-top:22px"><input id="name" maxlength="20" placeholder="Your name for the leaderboard" aria-label="Your name for the leaderboard" autocomplete="nickname" style="width:min(320px,80vw);text-align:center"></div>
+  <div class="nameNote" id="nameNote" role="status" hidden></div>
+  <div class="seg" role="group" aria-label="Mode"><button id="mDaily" aria-pressed="true">Daily</button><button id="mPractice" aria-pressed="false">Practice</button></div>
+  <button class="launch" id="go">LAUNCH</button>
+  <div class="meta" id="menuMeta"></div>
+  <details class="how">
+    <summary>How scoring works</summary>
+    <div class="tiers" id="tiers"></div>
+    <p class="small" style="margin:0 0 12px">Your score is the distance you travel. Every answer adds fuel, and the closer the link, the more kilometres it burns. Repeats and words containing the target word don't count.</p>
+  </details>
+</section>
+
+<div class="card" id="card" hidden>
+  <div class="lab" id="cardLab">Word 1 of 5</div>
+  <div class="word" id="target"></div>
+  <div class="fuel"><span>Fuel</span><div class="tank"><i id="tank"></i></div><b id="fuelN">0</b></div>
+  <div class="chips" id="chips"></div>
+  <div class="hint" id="cardHint">Type a related word and press Enter.</div>
+</div>
+
+<form class="bar" id="form" hidden>
+  <div class="ring"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="20" fill="rgba(10,10,28,.92)" stroke="rgba(255,255,255,.18)" stroke-width="4"/><circle id="arc" cx="24" cy="24" r="20" fill="none" stroke="#8fe3ff" stroke-width="4" stroke-linecap="round" stroke-dasharray="125.7"/></svg><b id="secs">20</b></div>
+  <input id="guess" maxlength="30" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Type one answer…">
+  <button>Burn</button>
+</form>
+
+<div class="mid" id="mid" hidden></div>
+<div class="bar" id="nextBar" hidden><button class="next" id="next">NEXT ▸</button></div>
+<div class="count" id="count" hidden></div>
+
+<section class="sheet" id="results" hidden>
+  <div class="wrap">
+    <div class="hero">
+      <div class="k" id="resK"></div>
+      <div class="huge" id="resDist"></div>
+      <div class="w" id="resWhere"></div>
+      <div class="dist2" id="curve"></div>
+    </div>
+    <div class="sec"><h2>Your words</h2><div class="small" style="margin-bottom:4px">Open a word to see every answer you gave.</div><div id="breakdown"></div></div>
+    <div class="sec" id="lbSec"><div class="row" style="justify-content:space-between;margin-top:8px"><h2 style="margin:0">Leaderboard</h2><div class="seg" style="margin:0"><button id="tToday" aria-pressed="true">Today</button><button id="tAll" aria-pressed="false">All-time</button></div></div><div id="lb" style="margin-top:8px"><p class="small">Loading…</p></div><div id="lbAll" hidden style="margin-top:8px"></div></div>
+    <p class="small" id="countdown" style="text-align:center;margin-top:14px"></p>
+  </div>
+</section>
+<div class="dock" id="dock" hidden><button id="again">PRACTICE</button><button class="ghost" id="copy">SHARE</button><button class="ghost" id="toMenu">MENU</button></div>
+
+<div class="modal" id="confirm" hidden>
+  <div class="in">
+    <h2 id="cfH">Leave this word?</h2>
+    <p id="cfP"></p>
+    <div class="row"><button id="stay">Keep playing</button><button class="ghost" id="leave">Exit to menu</button></div>
+  </div>
+</div>
+
+<script src="/game.js"></script>
+<script>
+{
+const {POOL,ALL,LEX,norm,key,rng}=TETHER;
+const PTS=[0,5,10,25,50,100],TIER=['Black Hole','Stardust','Satellite','Orbit','Comet','Supernova'];
+const FLAV=['Lost to the void.','A puff of stardust.','A short hop.','A steady burn.','A huge burn.','Maximum thrust.'];
+const ICON=[
+'<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.5" stroke-dasharray="40 8" transform="rotate(30 12 12)"/><circle cx="12" cy="12" r="5" fill="#05050f" stroke="currentColor" stroke-width="1.5"/>',
+'<path fill="currentColor" d="M7 3l1.2 3.3L11.5 7.5 8.2 8.7 7 12 5.8 8.7 2.5 7.5 5.8 6.3z"/><path fill="currentColor" d="M16 9l1.5 4 4 1.5-4 1.5L16 20l-1.5-4-4-1.5 4-1.5z"/><circle cx="6" cy="18" r="1.6" fill="currentColor"/>',
+'<rect x="9" y="9" width="6" height="6" rx="1" fill="currentColor" transform="rotate(45 12 12)"/><rect x="1.5" y="9.5" width="6" height="5" fill="currentColor" opacity=".75"/><rect x="16.5" y="9.5" width="6" height="5" fill="currentColor" opacity=".75"/><path d="M12 7V3.5M10 3.5h4" stroke="currentColor" stroke-width="1.5" fill="none"/>',
+'<ellipse cx="12" cy="12" rx="10.5" ry="4" fill="none" stroke="currentColor" stroke-width="1.6" transform="rotate(-20 12 12)"/><circle cx="12" cy="12" r="5.5" fill="currentColor"/><circle cx="20.5" cy="8.6" r="1.8" fill="currentColor"/>',
+'<path fill="currentColor" opacity=".55" d="M2 22L13.5 8.5l2 2z"/><path fill="currentColor" opacity=".35" d="M4.5 22.5L14 11l1 1z"/><circle cx="16" cy="8" r="5" fill="currentColor"/>',
+'<path fill="currentColor" d="M12 1l2.3 6.6L21.5 5l-4.2 6 5.2 3.2-6.8.9L16 23l-4-5.6L8 23l.3-7.9-6.8-.9L6.7 11 2.5 5l7.2 2.6z"/><circle cx="12" cy="12.5" r="3" fill="#fff"/>'];
+
+
+const ic=t=>`<span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24">${ICON[t]}</svg></span>`;
+const EX=['pizza (unrelated)','holiday (a stretch)','treasure (loose)','ocean (related)','captain (close)','hull (core)'];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const row=(w,t)=>`<div class="r t${t}">${ic(t)}<span class="w">${esc(w)}</span><i>${TIER[t]}</i><em>${kmS(PTS[t])}</em></div>`;
+const $=id=>document.getElementById(id);
+const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const wait=(ms,v)=>new Promise(r=>setTimeout(()=>r(v),ms));
+const TEST=new URLSearchParams(location.search).has('test');
+const ROUND_MS=TEST?4000:20000;
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// Daily puzzle: same five words for everyone, picked from the UTC date.
+const today=new Date().toISOString().slice(0,10);
+const dayN=Math.round((Date.parse(today)-Date.UTC(2026,11,1))/864e5)+1;
+const WORDS=TETHER.wordsFor(today);
+
+// The journey from Earth. Score is kilometres: every point of fuel is 3 million km, so an average run
+// (about 1,700 points) ends between Neptune and Pluto. v = where each stop sits in the scrolling scene.
+const LY=63241,KM=149597871,K=3e6;
+const STOPS=[
+{v:0,n:'Earth',au:1,k:'earth'},
+{v:40,n:'The Moon',au:1.00257,k:'pl',r:14,c:['#e8e6e1','#77736c'],craters:1},
+{v:250,n:'Mars',au:1.52,k:'pl',r:16,c:['#ff9a6b','#a8371c']},
+{v:420,n:'Asteroid belt',au:2.7,k:'belt'},
+{v:650,n:'Jupiter',au:5.2,k:'pl',r:58,c:['#f3d3a8','#b0703f'],bands:1},
+{v:900,n:'Saturn',au:9.5,k:'pl',r:44,c:['#fbe6b0','#c79a4f'],rings:1},
+{v:1200,n:'Uranus',au:19.2,k:'pl',r:30,c:['#c8fbff','#4cb8c9'],rings:2},
+{v:1550,n:'Neptune',au:30.1,k:'pl',r:29,c:['#8fb4ff','#2a44c9']},
+{v:1950,n:'Pluto',au:39.5,k:'pl',r:8,c:['#f1dcc6','#8f6f58']},
+{v:2500,n:'Kuiper belt',au:50,k:'belt',ice:1},
+{v:3200,n:'Heliopause',au:120,k:'helio'},
+{v:4200,n:'Oort cloud',au:2000,k:'oort'},
+{v:5500,n:'Alpha Centauri',au:268000,k:'star'},
+{v:7000,n:'Edge of the Milky Way',au:50000*LY,k:'gal'},
+{v:9000,n:'Intergalactic space',au:400000*LY,k:'void'}];
+for(const s of STOPS)s.p=(s.au-1)*KM/K; // points needed to get there
+const vis=p=>{for(let i=0;i<STOPS.length-1;i++){const a=STOPS[i],b=STOPS[i+1];if(p<b.p)return a.v+(p-a.p)/(b.p-a.p)*(b.v-a.v)}const l=STOPS[STOPS.length-1];return l.v+(p-l.p)};
+const unvis=v=>{for(let i=0;i<STOPS.length-1;i++){const a=STOPS[i],b=STOPS[i+1];if(v<b.v)return a.p+(v-a.v)/(b.v-a.v)*(b.p-a.p)}const l=STOPS[STOPS.length-1];return l.p+(v-l.v)};
+const C=p=>vis(p)*PXP,P=c=>unvis(c/PXP);
+const auAt=p=>1+p*K/KM,travel=p=>p*K/KM;
+function fmtKm(km,short){const u=[[1e15,' quadrillion',' Q'],[1e12,' trillion','T'],[1e9,' billion','B'],[1e6,' million','M']];
+  for(const[x,l,sh]of u)if(km>=x){const v=km/x;return(v<10?v.toFixed(1).replace(/\.0$/,''):Math.round(v).toLocaleString())+(short?sh:l)+' km'}return Math.round(km).toLocaleString()+' km'}
+const fmtP=p=>fmtKm(p*K),kmS=p=>fmtKm(p*K,1),fmtD=au=>fmtKm(au*KM,1);
+document.getElementById('tiers').innerHTML=[5,4,3,2,1,0].map(t=>`<div class="tier t${t}">${ic(t)}<b>${TIER[t]} · ${kmS(PTS[t])}</b><span>boat → ${EX[t]}</span></div>`).join('');
+const lastStop=p=>{let s=STOPS[0];for(const x of STOPS)if(p>=x.p)s=x;return s};
+const nextStop=p=>STOPS.find(x=>x.p>p);
+function whereText(p){const s=lastStop(p),n=nextStop(p);if(s.p===0)return n?`Still close to Earth, heading for ${n.n}`:'';return n?`Past ${s.n}, heading for ${n.n}`:`Out in ${s.n}`}
+
+// ---------- Space scene (canvas) ----------
+const PXP=1.5;
+const cv=$('sky'),g=cv.getContext('2d');let W=0,H=0;
+let cam=0,camT=0,flame=0,boost=0;
+const R=rng(42);
+const stars=[0,1,2].map(l=>Array.from({length:90},()=>({x:R(),y:R(),s:.5+R()*(l+1)*.6,a:.3+R()*.7})));
+const rocks=Array.from({length:70},()=>({x:R(),y:(R()-.5)*120,s:1+R()*3.5}));
+const oort=Array.from({length:160},()=>({x:R(),y:(R()-.5)*360,s:.6+R()*1.6}));
+const arms=Array.from({length:900},(_,i)=>{const arm=i%2,t=R()*3.4,rr=t*60+R()*18;const a=t*1.9+arm*Math.PI+(R()-.5)*.5;return{x:Math.cos(a)*rr,y:Math.sin(a)*rr*.38,s:.5+R()*1.6,c:R()}});
+const gals=Array.from({length:16},(_,i)=>{const spiral=R()>.4,pts=[];if(spiral)for(let k=0;k<70;k++){const t=R()*3,arm=k%2;const a=t*2+arm*Math.PI;pts.push([Math.cos(a)*t/3.2,Math.sin(a)*t/3.2])}
+  const pal=[['rgba(255,244,220,.95)','rgba(190,160,255,.35)'],['rgba(220,240,255,.95)','rgba(120,180,255,.3)'],['rgba(255,220,240,.9)','rgba(255,140,200,.25)']][i%3];
+  return{p:1300+i*380+R()*300,x:R(),y:R(),r:18+R()*46,rot:R()*3,flat:.35+R()*.5,c:pal,spiral,pts}});
+const land=Array.from({length:14},()=>({a:R()*Math.PI*2,d:R()*.85,w:.08+R()*.16,h:.05+R()*.1}));
+function size(){const d=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*d;cv.height=H*d;g.setTransform(d,0,0,d,0,0)}
+addEventListener('resize',size);size();
+let sYf=.86;const shipY=()=>H*sYf;
+const sy=wy=>shipY()-(wy-cam);
+function mix(a,b,t){const p=x=>x[0]==='#'?[1,3,5].map(i=>parseInt(x.slice(i,i+2),16)):x.match(/\d+/g).map(Number);const A=p(a),B=p(b);return`rgb(${A.map((v,i)=>Math.round(v+(B[i]-v)*t)).join(',')})`}
+function label(t,x,y,al){g.font='600 13px "Chakra Petch",sans-serif';g.fillStyle='rgba(244,242,255,.85)';g.textAlign=al||'center';g.fillText(t,x,y)}
+function planet(s,x,y){const r=Math.min(s.r,W*.16);
+  const ring=(a0,a1)=>{g.save();g.strokeStyle=s.rings===1?'rgba(240,215,160,.8)':'rgba(190,240,250,.55)';g.lineWidth=s.rings===1?r*.28:2;g.beginPath();g.ellipse(x,y,r*2,r*.5,-.25,a0,a1);g.stroke();g.restore()};
+  if(s.rings)ring(Math.PI,2*Math.PI);
+  const gr=g.createRadialGradient(x-r*.4,y-r*.4,r*.1,x,y,r);gr.addColorStop(0,s.c[0]);gr.addColorStop(1,s.c[1]);g.fillStyle=gr;g.beginPath();g.arc(x,y,r,0,7);g.fill();
+  if(s.bands){g.save();g.beginPath();g.arc(x,y,r,0,7);g.clip();g.fillStyle='rgba(150,80,40,.35)';for(const b of[-.5,-.15,.25,.55])g.fillRect(x-r,y+b*r,2*r,r*.12);g.fillStyle='rgba(200,90,60,.7)';g.beginPath();g.ellipse(x+r*.3,y+r*.35,r*.18,r*.1,0,0,7);g.fill();g.restore()}
+  if(s.craters){g.fillStyle='rgba(90,88,84,.5)';for(const[dx,dy,cr]of[[-.3,-.2,.22],[.3,.25,.16],[.1,-.45,.1]]){g.beginPath();g.arc(x+dx*r,y+dy*r,cr*r,0,7);g.fill()}}
+  if(s.rings)ring(0,Math.PI);
+  g.fillStyle='rgba(0,0,0,.35)';g.beginPath();g.arc(x+r*.25,y+r*.25,r,0,7);g.arc(x,y,r,0,7,true);g.fill();
+  label(s.n,x,y+Math.max(r,12)*(s.rings===1?1.2:1)+20)}
+function earth(y){const R0=Math.max(W*.9,520),cx=W/2,cy=y+R0+34;
+  const at=g.createRadialGradient(cx,cy,R0*.96,cx,cy,R0*1.12);at.addColorStop(0,'rgba(120,200,255,.55)');at.addColorStop(1,'rgba(120,200,255,0)');g.fillStyle=at;g.beginPath();g.arc(cx,cy,R0*1.12,0,7);g.fill();
+  const gr=g.createRadialGradient(cx-R0*.3,cy-R0*.9,R0*.1,cx,cy,R0);gr.addColorStop(0,'#5fb6ff');gr.addColorStop(.6,'#1d5fae');gr.addColorStop(1,'#0b2a5c');g.fillStyle=gr;g.beginPath();g.arc(cx,cy,R0,0,7);g.fill();
+  g.save();g.beginPath();g.arc(cx,cy,R0,0,7);g.clip();g.fillStyle='rgba(88,170,96,.9)';for(const l of land){const a=-Math.PI/2+(l.a-Math.PI)*.35,d=R0*(.75+l.d*.25);g.beginPath();g.ellipse(cx+Math.cos(a)*d,cy+Math.sin(a)*d,R0*l.w,R0*l.h,a,0,7);g.fill()}
+  g.fillStyle='rgba(255,255,255,.55)';for(const l of land.slice(0,7)){const a=-Math.PI/2+(l.a-Math.PI)*.3+.05,d=R0*(.9+l.d*.08);g.beginPath();g.ellipse(cx+Math.cos(a)*d,cy+Math.sin(a)*d,R0*l.w*.8,R0*.012,a,0,7);g.fill()}g.restore();
+  // launch pad
+  g.fillStyle='#2a2d3f';g.fillRect(W/2-34,y+26,68,10);g.fillStyle='#ff7a6b';g.fillRect(W/2-30,y+24,60,3);
+  label('Earth',W/2,y+70)}
+let last=performance.now(),announce=false;
+function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;
+  sYf+=((mode==='menu'?.86:.66)-sYf)*Math.min(1,dt*3);const prev=cam;const d=camT-cam;cam+=Math.abs(d)<.5?d:d*Math.min(1,dt*(RM?20:2.4))+Math.sign(d)*Math.min(Math.abs(d),dt*30);
+  const v=(cam-prev)/Math.max(dt,.001);boost=Math.max(0,boost-dt*1.5);flame+=(Math.min(1,Math.abs(v)/400+boost)-flame)*.12;
+  // Sky: bright blue at launch, darkening the further you go; stars, then galaxies, fade in.
+  const pp=cam/PXP,dk=Math.min(1,Math.pow(pp/1000,.7)),prog=Math.min(1,pp/9000);
+  const ease=t=>t*t*(3-2*t);
+  const top=dk<.5?mix('#2f8fff','#16357a',ease(dk*2)):mix('#16357a',mix('#07071a','#120726',prog),ease(dk*2-1));
+  const bot=dk<.5?mix('#9fd8ff','#2a5fb0',ease(dk*2)):mix('#2a5fb0',mix('#0b0b24','#1c0a33',prog),ease(dk*2-1));
+  const bg=g.createLinearGradient(0,0,0,H);bg.addColorStop(0,top);bg.addColorStop(1,bot);g.fillStyle=bg;g.fillRect(0,0,W,H);
+  const starA=Math.max(0,Math.min(1,(dk-.15)/.6));
+  for(const q of gals){const a=Math.max(0,Math.min(1,(pp-q.p)/900))*.85;if(!a)continue;const x=q.x*W,y=((q.y*H+cam*.05)%(H+200)+H+200)%(H+200)-100,r=q.r*Math.min(1.4,W/700);
+    g.save();g.globalAlpha=a;g.translate(x,y);g.rotate(q.rot);const gr=g.createRadialGradient(0,0,0,0,0,r);gr.addColorStop(0,q.c[0]);gr.addColorStop(.35,q.c[1]);gr.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=gr;g.scale(1,q.flat);g.beginPath();g.arc(0,0,r,0,7);g.fill();
+    if(q.spiral){g.fillStyle=q.c[0];for(const s2 of q.pts)g.fillRect(s2[0]*r,s2[1]*r,1.3,1.3)}g.restore()}
+  // the Sun, far off to the side, fading as you leave
+  const sa=Math.max(0,1-cam/(1400*PXP));if(sa>0){const sx=W*.08,s0=H*.2,gr=g.createRadialGradient(sx,s0,0,sx,s0,H*.5);gr.addColorStop(0,`rgba(255,220,140,${.45*sa})`);gr.addColorStop(1,'rgba(255,160,60,0)');g.fillStyle=gr;g.fillRect(0,0,W,H)}
+  stars.forEach((L,l)=>{const sp=(l+1)*.25;g.fillStyle='#fff';const la=Math.max(0,Math.min(1,starA*1.6-l*.3));if(!la)return;for(const s of L){const y=((s.y*H+cam*sp)%H+H)%H;const len=flame*(l+1)*14*la;g.globalAlpha=s.a*la;if(len>1.5)g.fillRect(s.x*W,y-len,s.s*.8,len);else g.fillRect(s.x*W,y,s.s,s.s)}});g.globalAlpha=1;
+  STOPS.forEach((s,i)=>{const y=sy(s.v*PXP),side=i%2?.2:.8;
+    if(y<-500||y>H+(s.k==='earth'?2000:500))return;
+    if(s.k==='earth')earth(y);
+    else if(s.k==='pl')planet(s,W*side,y);
+    else if(s.k==='belt'){g.fillStyle=s.ice?'#cfe8ff':'#a89a8a';for(const r of rocks){g.beginPath();g.arc(r.x*W,y+r.y,r.s,0,7);g.fill()}label(s.n,W*side,y-70)}
+    else if(s.k==='helio'){g.strokeStyle='rgba(143,227,255,.55)';g.lineWidth=3;g.beginPath();g.ellipse(W/2,y+W*1.2,W*1.1,W*1.2,0,Math.PI*1.1,Math.PI*1.9);g.stroke();g.strokeStyle='rgba(143,227,255,.15)';g.lineWidth=18;g.stroke();label(s.n,W*side,y-20)}
+    else if(s.k==='oort'){g.fillStyle='rgba(200,230,255,.7)';for(const o of oort)g.fillRect(o.x*W,y+o.y,o.s,o.s);label(s.n,W*side,y-200)}
+    else if(s.k==='star'){for(const[dx,rr,c]of[[-18,14,'#fff6d0'],[16,10,'#ffd2a0']]){const x=W*side+dx;const gr=g.createRadialGradient(x,y,0,x,y,rr*4);gr.addColorStop(0,c);gr.addColorStop(.25,c);gr.addColorStop(1,'rgba(255,220,160,0)');g.fillStyle=gr;g.beginPath();g.arc(x,y,rr*4,0,7);g.fill()}label(s.n,W*side,y+56)}
+    else if(s.k==='gal'){const cx=W/2,cy=y+160,sc=Math.min(1.6,W/520);const gr=g.createRadialGradient(cx,cy,0,cx,cy,70*sc);gr.addColorStop(0,'rgba(255,240,210,.9)');gr.addColorStop(1,'rgba(180,140,255,0)');g.fillStyle=gr;g.beginPath();g.ellipse(cx,cy,90*sc,40*sc,0,0,7);g.fill();for(const a of arms){g.fillStyle=a.c>.6?'#cdb8ff':a.c>.3?'#9fd0ff':'#fff2d6';g.globalAlpha=.7;g.fillRect(cx+a.x*sc,cy+a.y*sc,a.s,a.s)}g.globalAlpha=1;label('Milky Way, behind you',cx,cy+90*sc);label(s.n,W*side,y-20)}
+    else if(s.k==='void')label(s.n,W/2,y-20)});
+  // rocket
+  const x=W/2,y=shipY(),fl=6+flame*38+Math.sin(now/40)*3*(flame>.05?1:0);
+  if(flame>.03){const fg=g.createLinearGradient(0,y+16,0,y+16+fl);fg.addColorStop(0,'#fff6c8');fg.addColorStop(.4,'#ffb347');fg.addColorStop(1,'rgba(255,80,40,0)');g.fillStyle=fg;g.beginPath();g.moveTo(x-7,y+14);g.quadraticCurveTo(x,y+16+fl*1.1,x+7,y+14);g.fill()}
+  g.fillStyle='#ff7a6b';g.beginPath();g.moveTo(x-10,y+4);g.lineTo(x-17,y+18);g.lineTo(x-8,y+14);g.fill();g.beginPath();g.moveTo(x+10,y+4);g.lineTo(x+17,y+18);g.lineTo(x+8,y+14);g.fill();
+  g.fillStyle='#f4f2ff';g.beginPath();g.moveTo(x,y-26);g.bezierCurveTo(x+12,y-14,x+11,y+6,x+9,y+15);g.lineTo(x-9,y+15);g.bezierCurveTo(x-11,y+6,x-12,y-14,x,y-26);g.fill();
+  g.fillStyle='#8fe3ff';g.beginPath();g.arc(x,y-8,4.5,0,7);g.fill();g.strokeStyle='#14101f';g.lineWidth=1.5;g.stroke();
+  ruler();
+  const p=P(cam);$('dist').textContent=fmtP(p);
+  if(announce)for(const s of STOPS)if(s.p>0&&P(prev)<s.p&&p>=s.p)toast('Passing '+s.n);
+  requestAnimationFrame(frame)}
+// Zooming true-scale ruler: starts on Earth, the Moon and Mars, and widens as you travel.
+let span=.6;
+function niceStep(x){const e=Math.pow(10,Math.floor(Math.log10(x))),f=x/e;return(f<1.5?1:f<3.5?2:f<7.5?5:10)*e}
+function ruler(){if(H<420||((mode==='menu'||mode==='results')&&W<700))return;const x=W-64,y0=H-100,y1=150,h=y0-y1;
+  {const sh=Math.max(0,1-(cam/PXP)/700)*.5;if(sh>.01){const gr=g.createLinearGradient(W-230,0,W,0);gr.addColorStop(0,'rgba(5,12,45,0)');gr.addColorStop(.45,`rgba(5,12,45,${sh})`);gr.addColorStop(1,`rgba(5,12,45,${sh})`);g.fillStyle=gr;g.fillRect(W-230,y1-40,230,h+60)}}
+  const p=P(cam),d=travel(p),nx=nextStop(p);
+  const want=Math.max(.6,(nx?nx.au-1:d)*1.12,d*1.12);span+=(want-span)*.05;if(Math.abs(want-span)<want*.002)span=want;
+  const yD=dd=>y0-dd/span*h;
+  g.font='500 12px "Chakra Petch",sans-serif';g.textAlign='right';g.fillStyle='rgba(174,176,214,.75)';g.fillText('TRUE SCALE',x+44,y1-18);
+  g.lineWidth=2;g.strokeStyle='rgba(255,255,255,.3)';g.beginPath();g.moveTo(x,y0);g.lineTo(x,y1);g.stroke();
+  // distance gridlines
+  const stK=niceStep(span*KM/4),st=stK/KM;g.textAlign='left';g.font='500 12px "Chakra Petch",sans-serif';
+  for(let v=st;v<span;v+=st){const y=yD(v);g.fillStyle='rgba(255,255,255,.35)';g.fillRect(x,y-.5,8,1);g.fillStyle='rgba(174,176,214,.7)';g.fillText(fmtKm(Math.round(v*KM/stK)*stK,1),x+11,y+4)}
+  // belts as bands
+  g.lineWidth=6;g.lineCap='round';for(const[a0,a1,c]of[[2.2,3.2,'rgba(200,180,160,.8)'],[30,50,'rgba(160,210,255,.6)']]){if(a0-1>span)continue;g.strokeStyle=c;g.beginPath();g.moveTo(x,yD(a0-1));g.lineTo(x,yD(Math.min(a1-1,span)));g.stroke()}g.lineCap='butt';
+  const all=W>=600;let ly=1e9;
+  const items=STOPS.filter(s=>(s.ice?39:s.au-1)<=span).map(s=>({s,y:yD(s.ice?39:s.au-1)})).sort((a,b)=>b.y-a.y);
+  for(const it of items){it.ly=Math.min(it.y,ly-15);ly=it.ly}
+  const shift=Math.max(0,y1-8-ly);if(shift)for(const it of items)it.ly+=shift*0;
+  for(const it of items){const s=it.s,done=p>=s.p;if(it.ly<y1-30)continue;g.fillStyle=done?'#ffe14d':'#fff';g.fillRect(x-6,it.y-1,12,2);
+    if(all||s===nx||s===lastStop(p)){g.strokeStyle='rgba(255,255,255,.2)';g.lineWidth=1;g.beginPath();g.moveTo(x-7,it.y);g.lineTo(x-14,it.ly);g.stroke();
+      g.font='600 13px "Chakra Petch",sans-serif';g.textAlign='right';g.fillStyle=s===nx?'#fff':done?'rgba(255,225,77,.9)':'rgba(174,176,214,.85)';g.fillText(s.n,x-17,it.ly+4)}}
+  const me=yD(d);g.fillStyle='#8fe3ff';g.beginPath();g.arc(x,me,5,0,7);g.fill();g.strokeStyle='#05050f';g.lineWidth=2;g.stroke()}
+function toast(t){document.querySelectorAll('.pop.t').forEach(e=>e.remove());const el=document.createElement('div');el.className='pop t';el.textContent=t;el.style.cssText=`left:50%;top:${shipY()+46}px;font-size:22px;animation-duration:2.2s`;document.body.appendChild(el);setTimeout(()=>el.remove(),2300)}
+requestAnimationFrame(frame);
+
+// ---------- Claude judge ----------
+async function judge(target,words){
+  // Scoring runs on the server (Claude plus a shared cache), so every player gets the same score for the same word.
+  if(!words.length)return {};
+  try{const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),15000);
+    const r=await fetch('/api/judge',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({target,words}),signal:ctl.signal});clearTimeout(tm);
+    if(!r.ok)return null;const v=(await r.json()).scores||{};const out={};for(const w of words){const n=Number(v[w]);out[w]=n>=0&&n<=5?Math.round(n):0}return out}catch(e){return null}
+}
+// Anonymous id for this browser, so the same person can keep one leaderboard entry per name.
+const device=(()=>{let d=store.get('tether-device');if(!d){d=(crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2)).replace(/[^a-zA-Z0-9-]/g,'');store.set('tether-device',d)}return d})();
+
+// ---------- Game state ----------
+let practice=false,pr=[],SET=WORDS,warmed=false,mode='menu',run=0,cur=null,timer=0,t0=0,pending=Promise.resolve();
+// Daily progress is kept per leaderboard name, so a different name can play the daily again.
+const dispName=()=>($('name').value||'').replace(/[\u0000-\u001f]/g,'').trim().slice(0,20)||'Traveller';
+const nk=n=>norm(n)||'traveller';
+const dk=n=>'tether5-'+today+'|'+nk(n);
+let playName=store.get('tether-name')||'Traveller';
+{const old=store.get('tether4-'+today);if(old&&old.length&&!store.get(dk(playName)))store.set(dk(playName),old)}
+const saved=()=>practice?pr.slice():(store.get(dk(playName))||[]);
+let rounds=saved();
+const totalOf=rs=>rs.reduce((a,r)=>a+r.s,0);
+function pips(){$('pips').innerHTML=SET.map((_,i)=>{const r=rounds[i];const b=r?best(r):null;return`<div class="pip ${mode==='play'&&i===rounds.length?'on':''} ${b!=null?'t'+b:''}" style="${b!=null?'background:var(--tc)':''}"></div>`}).join('');
+  $('progLab').textContent=`Word ${Math.min(5,rounds.length+(mode==='play'?1:0))||1} of 5`}
+const best=r=>r.w.reduce((m,w)=>Math.max(m,w[1]??0),r.w.length?0:0);
+function show(m){mode=m;for(const[id,on]of[['menu',m==='menu'],['results',m==='results'],['dock',m==='results'],['card',m==='play'],['form',m==='play'],['mid',m==='mid'],['nextBar',m==='mid'],['prog',m!=='menu'],['distBox',m!=='menu'],['exit',m!=='menu']])$(id).hidden=!on;if(m!=='count')$('count').hidden=true;pips()}
+function setMode(p){practice=p;$('mDaily').setAttribute('aria-pressed',String(!p));$('mPractice').setAttribute('aria-pressed',String(p));menuText()}
+function menuText(){const d=store.get(dk(dispName()))||[],n=d.length;
+  if(practice){$('go').textContent='LAUNCH PRACTICE';$('menuMeta').textContent='Random words · not on the leaderboard'}
+  else{$('go').textContent=n>0&&n<5?`CONTINUE · WORD ${n+1} OF 5`:'LAUNCH';$('menuMeta').textContent=n===5?`${dispName()} reached ${fmtP(totalOf(d))} today`:`Daily #${dayN} · playing as ${dispName()} · same five words for everyone`}}
+function menu(){run++;cancelAnimationFrame(timer);cur=null;const wasP=practice;practice=false;SET=WORDS;rounds=saved();practice=wasP;
+  camT=practice?0:C(totalOf(store.get(dk(dispName()))||[]));if(practice)camT=0;announce=false;show('menu');setMode(practice)}
+$('mDaily').addEventListener('click',()=>{setMode(false);camT=C(totalOf(store.get(dk(dispName()))||[]))});
+$('name').addEventListener('input',()=>{if(mode!=='menu')return;$('nameNote').hidden=true;nameOk='';menuText();if(!practice)camT=C(totalOf(store.get(dk(dispName()))||[]))});
+$('mPractice').addEventListener('click',()=>{setMode(true);camT=0});
+$('name').value=store.get('tether-name')||'';
+// Names are one per traveller per day. If a name is already taken, suggest the next free one ("Mike" -> "Mike1"),
+// fill it in, and let Enter launch straight away.
+let nameOk='';
+// Names other travellers have used today (from the server). If the server can't be reached, don't block play.
+async function takenNames(){try{const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),4000);
+  const r=await fetch(`/api/names?day=${today}&device=${encodeURIComponent(device)}`,{signal:ctl.signal});clearTimeout(tm);
+  return new Set(r.ok?(await r.json()).taken||[]:[])}catch(e){return new Set()}}
+function suggestName(n,taken){const base=n.replace(/\s*\d+$/,'')||'Traveller';
+  for(let i=1;i<1000;i++){const c=base.slice(0,20-String(i).length)+i;if(!taken.has(nk(c))&&!(store.get(dk(c))||[]).length)return c}
+  return base.slice(0,16)+Math.floor(Math.random()*9000+1000)}
+$('name').addEventListener('keydown',e=>{if(e.key==='Enter'&&mode==='menu'){e.preventDefault();$('go').click()}});
+async function warm(){}
+$('go').addEventListener('click',async()=>{
+  playName=dispName();store.set('tether-name',playName);
+  $('go').disabled=true;await pending;$('go').disabled=false;
+  if(practice){await warm();
+    // Fresh words every practice launch: never today's daily words, and not the last 150 practice words.
+    const recent=store.get('tether-recent')||[];let pool=ALL.filter(k=>!WORDS.includes(k)&&!recent.includes(k));if(pool.length<5)pool=ALL.filter(k=>!WORDS.includes(k));
+    for(let i=pool.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]]}
+    pr=[];SET=pool.slice(0,5);store.set('tether-recent',[...recent,...SET].slice(-150));rounds=[];camT=0;countIn();return}
+  const mine=store.get(dk(playName))||[];
+  if(nk(playName)!==nameOk&&(mine.length>=5||mine.length===0)){
+    $('go').disabled=true;const taken=await takenNames();$('go').disabled=false;
+    const done=mine.length>=5;
+    if(done||taken.has(nk(playName))){const was=playName,sug=suggestName(was,taken);nameOk=nk(sug);
+      $('name').value=sug;menuText();camT=0;
+      $('nameNote').innerHTML=(done?`You already flew as <b>${esc(was)}</b> today. `:`<b>${esc(was)}</b> is taken today. `)+`Press Enter to play as <b>${esc(sug)}</b>.`+(done?` <a id="seeRes">See ${esc(was)}'s results</a>`:'');
+      $('nameNote').hidden=false;if(done)$('seeRes').onclick=()=>{playName=was;$('nameNote').hidden=true;rounds=saved();finish()};
+      $('name').focus();$('name').select();return}}
+  $('nameNote').hidden=true;
+  SET=WORDS;rounds=saved();if(rounds.length>=5){finish();return}
+  await warm();countIn();
+});
+$('again').addEventListener('click',()=>{setMode(true);$('go').click()});
+
+// Countdown before each word
+async function countIn(){const my=++run;show('count');$('count').hidden=false;
+  const i=rounds.length;for(const n of['3','2','1']){if(my!==run)return;$('count').innerHTML=`<div><div class="lab">${practice?'Practice · ':''}Word ${i+1} of 5</div><b>${n}</b></div>`;await wait(TEST?40:700)}
+  if(my!==run)return;$('count').hidden=true;startRound()}
+
+function startRound(){
+  const my=++run;const i=rounds.length;
+  cur={target:SET[i],words:[],fuel:0,base:totalOf(rounds),jobs:[],queue:[],qt:0};
+  $('cardLab').textContent=(practice?'Practice · ':'')+`Word ${i+1} of 5`;$('target').textContent=cur.target;
+  $('cardHint').textContent='Type a related word and press Enter. Every answer adds fuel.';
+  $('chips').innerHTML='';$('tank').style.width='0';$('fuelN').textContent='0';
+  show('play');announce=true;$('guess').value='';$('guess').disabled=false;$('guess').focus();t0=performance.now();
+  const loop=()=>{if(my!==run)return;const f=1-(performance.now()-t0)/ROUND_MS;if(f<=0){endRound(my);return}
+    $('arc').style.strokeDashoffset=125.7*(1-f);$('secs').textContent=Math.ceil(f*ROUND_MS/1000);timer=requestAnimationFrame(loop)};loop();
+}
+// Fuel arrives on every Enter: listed words instantly, others as soon as the judge answers.
+function fuel(c,w,t){w.tier=t;w.p=PTS[t];if(c!==cur)return;c.fuel+=w.p;camT=C(c.base+c.fuel);if(w.p)boost=Math.min(1,.3+w.p/120);
+  $('fuelN').textContent=c.fuel?kmS(c.fuel):'0 km';$('tank').style.width=Math.min(100,c.fuel/6)+'%';
+  if(w.chip){w.chip.classList.toggle('lit',w.p>0)}
+  if(w.p){const el=document.createElement('div');el.className='pop';el.textContent='+'+kmS(w.p);el.style.left=(W/2+40+Math.random()*60)+'px';el.style.top=(shipY()-30-Math.random()*30)+'px';document.body.appendChild(el);setTimeout(()=>el.remove(),1000)}}
+function flush(c){clearTimeout(c.qt);const batch=c.queue.splice(0);if(!batch.length)return;
+  c.jobs.push(judge(c.target,batch.map(w=>w.w)).then(v=>{c.judgeDown=c.judgeDown||!v;return Promise.all(batch.map((w,i)=>wait(i*160).then(()=>fuel(c,w,v?v[w.w]:0))))}))}
+$('form').addEventListener('submit',e=>{
+  e.preventDefault();if(mode!=='play'||!cur)return;const c=cur;
+  const w=norm($('guess').value);$('guess').value='';if(!w)return;
+  const k=key(w),tk=key(c.target);
+  if(c.words.some(x=>x.k===k))return hint('Already used');
+  if(k===tk||k.includes(tk))return hint('That uses the word itself');
+  const o={w,k,tier:null,p:0};c.words.push(o);
+  o.chip=document.createElement('span');o.chip.className='chip';o.chip.textContent=w;$('chips').appendChild(o.chip);
+  if(LEX[c.target]&&LEX[c.target].has(k))fuel(c,o,LEX[c.target].get(k));else{c.queue.push(o);clearTimeout(c.qt);c.qt=setTimeout(()=>flush(c),TEST?50:450)}
+});
+let ht=0;function hint(m){const h=$('cardHint'),old=h.textContent;h.textContent=m;clearTimeout(ht);ht=setTimeout(()=>{if(h.textContent===m)h.textContent=old},1200)}
+function settle(c){flush(c);return Promise.race([Promise.all(c.jobs),wait(16000)]).then(()=>{for(const w of c.words)if(w.tier==null){w.tier=0;w.p=0}})}
+function commit(c,isP){const p=(async()=>{await settle(c);
+  const r={t:c.target,s:c.words.reduce((a,w)=>a+w.p,0),w:c.words.map(w=>[w.w,w.tier])};
+  if(isP){if(pr.length<5)pr.push(r)}else{const K=dk(playName),rs=store.get(K)||[];if(rs.length<5&&!rs.some(x=>x.t===r.t)){rs.push(r);store.set(K,rs)}}
+  return r})();pending=pending.then(()=>p).catch(()=>{});return p}
+async function endRound(my){
+  cancelAnimationFrame(timer);const c=cur;$('guess').disabled=true;$('secs').textContent='0';$('arc').style.strokeDashoffset=125.7;
+  $('cardHint').textContent=c.queue.length||c.jobs.length?'Time! Topping up the last of your fuel…':'Time!';
+  const r=await commit(c,practice);if(my!==run)return;rounds=saved();camT=C(totalOf(rounds));
+  await wait(TEST?50:700);if(my!==run)return;
+  // Between words: show how this word went, then wait for Next.
+  const b=best(r),top=r.w.filter(w=>(w[1]??0)===b)[0];const tot=totalOf(rounds);
+  $('mid').className='mid t'+b;
+  $('mid').innerHTML=`<div class="big-ic">${ic(b).replace('class="ic"','class="ic" style="width:64px;height:64px"')}</div><h2>${r.w.length?TIER[b]:'No fuel'}</h2>
+   <div class="strip"><span>FAR</span>${[0,1,2,3,4,5].map(t=>`<i class="t${t} ${t===b&&r.w.length?'on':''}"></i>`).join('')}<span>CLOSE</span></div>
+   ${top?`<q>${esc(top[0])}</q>`:''}<div class="stat">+${kmS(r.s)} · now ${fmtP(tot)} from Earth</div>
+   <div class="flav">${r.w.length?FLAV[b]+' '+esc(whereText(tot))+'.':'No answers this time. The rocket coasted.'}${c.judgeDown?' The judge was unavailable, so some words scored 0.':''}</div>
+   ${r.w.length?`<div class="rows">${r.w.slice().sort((a,b2)=>(b2[1]??0)-(a[1]??0)).map(w=>row(w[0],w[1]??0)).join('')}</div>`:''}`;
+  show('mid');$('next').textContent=rounds.length<5?'NEXT ▸':'SEE YOUR JOURNEY ▸';$('next').focus();
+}
+$('next').addEventListener('click',()=>{if(rounds.length<5)countIn();else finish()});
+
+// Exit: available everywhere except the menu itself.
+$('exit').addEventListener('click',()=>{if(mode==='play'){
+  $('cfH').textContent=practice?'Leave practice?':'Leave this word?';
+  $('cfP').textContent=practice?'This practice run will be thrown away. Practice never affects the leaderboard.':'The fuel you have so far still counts for this word. You can continue with the next word from the main menu.';
+  $('confirm').hidden=false;$('stay').focus()}else menu()});
+$('stay').addEventListener('click',()=>{$('confirm').hidden=true;$('guess').focus()});
+$('leave').addEventListener('click',()=>{$('confirm').hidden=true;const c=cur,wasP=practice;cancelAnimationFrame(timer);menu();if(c&&!wasP){$('go').disabled=true;$('go').textContent='SAVING YOUR FUEL…';commit(c,false).then(()=>{if(mode==='menu')menu();$('go').disabled=false})}});
+$('toMenu').addEventListener('click',menu);
+addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('confirm').hidden)$('stay').click();else if(mode!=='menu')$('exit').click()}});
+
+// ---------- End of game ----------
+function finish(){
+  run++;nameOk='';$('nameNote').hidden=true;rounds=saved();cur=null;const tot=totalOf(rounds),cnt=rounds.reduce((a,r)=>a+r.w.length,0);
+  announce=false;camT=C(tot);show('results');$('results').scrollTop=0;
+  $('resK').textContent=(practice?'Practice run':`Daily #${dayN}`)+` · ${cnt} words`;
+  $('resDist').textContent=fmtP(tot);$('resWhere').textContent=whereText(tot);$('curve').innerHTML='';
+  $('breakdown').innerHTML=rounds.map((r,i)=>{const b=best(r),top=r.w.filter(w=>(w[1]??0)===b)[0];
+    return`<details class="res t${b}"><summary><span class="n">${i+1}</span>${ic(b)}<span><span class="t">${esc(r.t)}</span><br><span class="a">${top?esc(top[0]):'No answers'}</span></span><em>${kmS(r.s)}</em><span class="car">▸</span></summary><div class="rows">${r.w.slice().sort((a,b2)=>(b2[1]??0)-(a[1]??0)).map(w=>row(w[0],w[1]??0)).join('')||'<span class="small">No words</span>'}</div></details>`}).join('');
+  $('again').textContent=practice?'PRACTICE AGAIN':'PRACTICE';$('lbSec').hidden=practice;$('countdown').hidden=practice;
+  const share=`Wordlaunch ${practice?'practice':'#'+dayN}: ${fmtP(tot)} from Earth\n${whereText(tot)}\n`+rounds.map(r=>`${r.t} +${kmS(r.s)}`).join(' · ')+`\n${location.origin}`;
+  $('copy').textContent='SHARE';$('copy').onclick=async()=>{try{await navigator.clipboard.writeText(share);$('copy').textContent='COPIED'}catch(e){$('copy').textContent='COPY FAILED'}};
+  if(practice)return;
+  const cd=()=>{const ms=Date.parse(today)+864e5-Date.now();$('countdown').textContent=ms>0?`Next launch in ${Math.floor(ms/36e5)}h ${Math.floor(ms/6e4)%60}m`:'New words are ready: reload the page'};cd();clearInterval(finish.iv);finish.iv=setInterval(cd,30000);
+  leaderboard(tot,cnt);
+}
+function curve(scores,mine){
+  // Histogram of today's scores (bars) with a smooth curve over it; your bar is highlighted.
+  const mx=Math.max(...scores,mine,100)*1.08,B=Math.min(14,Math.max(6,Math.ceil(scores.length/2))),bw=mx/B;
+  const cnt=Array(B).fill(0);for(const v of scores)cnt[Math.min(B-1,Math.floor(v/bw))]++;
+  const myB=Math.min(B-1,Math.floor(mine/bw)),top=Math.max(...cnt),G=600/B;
+  const bars=cnt.map((c,i)=>{const h=c/top*86;return`<rect x="${(i*G+2).toFixed(1)}" y="${(100-h).toFixed(1)}" width="${(G-4).toFixed(1)}" height="${h.toFixed(1)}" rx="2" fill="${i===myB?'#ffe14d':'rgba(143,227,255,.45)'}"/>`}).join('');
+  let line='';if(scores.length>=3){const n=60,mean=scores.reduce((a,b)=>a+b,0)/scores.length,sd=Math.sqrt(scores.reduce((a,s)=>a+(s-mean)**2,0)/scores.length)||mx/8,h=Math.max(mx/20,sd*.6);
+    const ys=Array.from({length:n+1},(_,i)=>{const x=i/n*mx;return scores.reduce((a,s)=>a+Math.exp(-(((x-s)/h)**2)/2),0)});const m=Math.max(...ys);
+    line=`<polyline points="${ys.map((y,i)=>`${(i/n*600).toFixed(1)},${(100-y/m*92).toFixed(1)}`).join(' ')}" fill="none" stroke="#8fe3ff" stroke-width="2" vector-effect="non-scaling-stroke"/>`}
+  const mxp=Math.min(600,mine/mx*600);
+  $('curve').innerHTML=`<svg viewBox="0 0 600 100" preserveAspectRatio="none" role="img" aria-label="Histogram of today's scores">${bars}${line}<line x1="${mxp}" x2="${mxp}" y1="0" y2="100" stroke="#ffe14d" stroke-width="2" vector-effect="non-scaling-stroke"/><line x1="0" x2="600" y1="100" y2="100" stroke="rgba(255,255,255,.3)" vector-effect="non-scaling-stroke"/></svg>
+  <div style="position:relative;height:18px;font:700 12px 'Chakra Petch',sans-serif;color:#ffe14d"><span style="position:absolute;left:${(mxp/6).toFixed(1)}%;transform:translateX(-50%)">YOU</span></div>
+  <div class="row" style="justify-content:space-between;font:500 12px 'Chakra Petch',sans-serif;color:var(--soft)"><span>0 km</span><span>${scores.length} traveller${scores.length===1?'':'s'} today</span><span>${esc(fmtP(mx))}</span></div><p id="beat"></p>`}
+for(const[id,o]of[['tToday','lb'],['tAll','lbAll']])$(id).addEventListener('click',()=>{for(const[i2,o2]of[['tToday','lb'],['tAll','lbAll']]){$(i2).setAttribute('aria-pressed',String(i2===id));$(o2).hidden=o2!==o}});
+async function leaderboard(tot,cnt){
+  const box=$('lb'),all=$('lbAll');box.innerHTML='<p class="small">Loading…</p>';all.innerHTML='<p class="small">Loading…</p>';
+  let data;
+  try{const r=await fetch('/api/submit',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({day:today,device,name:playName,rounds:rounds.map(r=>({t:r.t,w:r.w.map(w=>w[0])}))})});
+    data=await r.json();if(!r.ok)throw new Error(data.error||r.status)}
+  catch(e){box.innerHTML=all.innerHTML=`<p class="small">Couldn't reach the leaderboard right now${e&&/closed/.test(e.message)?' (that daily has closed)':''}. Your result is saved on this device.</p>`;return}
+  // The server re-scores every answer; if its total differs (for example the judge was slow during play), show the official one.
+  const off=data.official;
+  if(off&&off.score!==tot){const rs=off.rounds.map(r=>({t:r.t,s:r.s,w:r.w}));store.set(dk(playName),rs);rounds=rs;camT=C(off.score);$('resDist').textContent=fmtP(off.score);$('resWhere').textContent=whereText(off.score)}
+  if(off&&off.name&&nk(off.name)!==nk(playName)){const rs=store.get(dk(playName))||rounds;store.set(dk(off.name),rs);store.set(dk(playName),[]);playName=off.name;store.set('tether-name',playName);$('name').value=playName}
+  const T=data.today,A=data.all,mine=off?off.score:tot;
+  if(T.rank){curve(T.scores,mine);const beat=T.scores.filter(s=>s<mine).length;$('beat').textContent=T.count>1?`Farther than ${Math.round(beat/(T.count-1)*100)}% of today's travellers`:'You are the first traveller today'}
+  box.innerHTML=(off&&off.renamed?`<p class="small">Someone took that name just before you finished, so you're on the board as <b>${esc(off.name)}</b>.</p>`:'')+(T.rank?`<p>You're <b>#${T.rank}</b> of ${T.count} today.</p>`:'')+`<table><thead><tr><th>#</th><th>Traveller</th><th class="n">Distance</th></tr></thead><tbody>${T.top.map(d=>`<tr class="${d.me?'me':''}"><td>${d.rank}</td><td>${esc(String(d.name||'Traveller').slice(0,20))}</td><td class="n">${fmtP(Number(d.score)||0)}</td></tr>`).join('')}</tbody></table>`;
+  all.innerHTML=`<p>${A.rank?`You're <b>#${A.rank}</b> of ${A.count} travellers all-time. `:''}Average of all travellers: ${fmtP(A.avg)} (${esc(whereText(A.avg))}).</p><table><thead><tr><th>#</th><th>Traveller</th><th class="n">Games</th><th class="n">Average</th><th class="n">Best</th></tr></thead><tbody>${A.top.map(d=>`<tr class="${d.me?'me':''}"><td>${d.rank}</td><td>${esc(String(d.name||'Traveller').slice(0,20))}</td><td class="n">${Number(d.games)||0}</td><td class="n">${fmtP(Number(d.avg)||0)}</td><td class="n">${fmtP(Number(d.best)||0)}</td></tr>`).join('')}</tbody></table>`;
+}
+menu();cam=camT;
+
+}
+</script>
+</body>
+</html>
