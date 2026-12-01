@@ -3,7 +3,7 @@
 // Add TETHER_MOCK_JUDGE=1 to skip real Claude calls while testing.
 process.env.TETHER_LOCAL = process.env.SUPABASE_URL ? '' : '1';
 const http = require('http'), fs = require('fs'), path = require('path');
-const routes = { '/api/judge': require('./api/judge.js'), '/api/submit': require('./api/submit.js'), '/api/seo': require('./api/seo.js'), '/api/names': require('./api/names.js') };
+const routes = { '/api/judge': require('./api/judge.js'), '/api/submit': require('./api/submit.js'), '/api/seo': require('./api/seo.js'), '/api/names': require('./api/names.js'), '/api/leaderboard': require('./api/leaderboard.js') };
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.css': 'text/css' };
 http.createServer((req, res) => {
   let p = new URL(req.url, 'http://x').pathname;
