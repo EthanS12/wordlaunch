@@ -137,6 +137,14 @@ tr.me td{color:var(--lem);font-weight:700}
 @media(prefers-reduced-motion:reduce){.pop{animation-duration:.01s}.tank i{transition:none}}
 @media (max-width:480px){#lbAll th:nth-child(5),#lbAll td:nth-child(5){display:none}}
 .nameNote{margin:8px auto 0;max-width:min(340px,86vw);padding:8px 12px;border-radius:10px;background:rgba(255,225,77,.12);border:1px solid rgba(255,225,77,.45);color:#ffe9a0;font-size:14px;line-height:1.4}.nameNote b{color:#ffe14d}.nameNote a{color:#8fe3ff;cursor:pointer;text-decoration:underline}
+.steps{width:min(560px,100%);margin:14px auto 0;padding:12px 16px 12px 36px;text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:14px;font-size:15px;line-height:1.45}
+.steps li{margin:3px 0}.steps b{color:#fff}.steps i{color:var(--ice);font-style:normal;font-weight:600}
+.menuRow{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:12px}.menuRow button{min-height:42px;font-size:13px;letter-spacing:.14em;padding:0 16px}
+.nextd{color:var(--lem)}
+#menu .meta{text-shadow:0 1px 3px rgba(0,0,0,.9),0 0 12px rgba(0,0,0,.6)}
+.nextBox{margin:18px auto 0;text-align:center;font:700 15px "Chakra Petch",sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--soft)}.nextBox b{display:block;font-size:34px;letter-spacing:.06em;color:var(--lem);margin-top:2px}
+.modal .in.wide{width:min(560px,100%);max-height:86vh;overflow:auto}.modal .x{min-height:36px;min-width:36px;padding:0;font-size:16px}
+@media (max-width:480px){#bAllBox th:nth-child(5),#bAllBox td:nth-child(5){display:none}}
 </style>
 </head>
 <body>
@@ -151,12 +159,20 @@ tr.me td{color:var(--lem);font-weight:700}
 <section class="title" id="menu">
   <h1 class="logo">WORDLAUNCH</h1>
   <p class="sub">Words are rocket fuel</p>
-  <p class="desc">Your rocket is on the pad and it runs on words. You get five words a day and twenty seconds for each. Type every related word you can think of: each answer adds fuel, and the closer the link, the bigger the burn. Leave Earth, pass the planets, and see if you can get out of the Milky Way.</p>
+  <p class="desc">Your rocket runs on words. Fuel it with every related word you can think of and see how far from Earth you get.</p>
+  <ol class="steps">
+    <li><b>Five words a day, 20 seconds each.</b> Everyone gets the same five.</li>
+    <li><b>Type a related word, press Enter, repeat.</b> Every answer adds fuel, so type as many as you can.</li>
+    <li><b>Closer links fly farther.</b> For <i>boat</i>, <i>hull</i> beats <i>ocean</i>, and <i>ocean</i> beats <i>holiday</i>.</li>
+    <li><b>See where you rank</b> against everyone who played today. A new daily starts at midnight Eastern.</li>
+  </ol>
   <div style="margin-top:22px"><input id="name" maxlength="20" placeholder="Your name for the leaderboard" aria-label="Your name for the leaderboard" autocomplete="nickname" style="width:min(320px,80vw);text-align:center"></div>
   <div class="nameNote" id="nameNote" role="status" hidden></div>
   <div class="seg" role="group" aria-label="Mode"><button id="mDaily" aria-pressed="true">Daily</button><button id="mPractice" aria-pressed="false">Practice</button></div>
   <button class="launch" id="go">LAUNCH</button>
   <div class="meta" id="menuMeta"></div>
+  <div class="meta nextd" id="menuNext" hidden></div>
+  <div class="menuRow"><button class="ghost" id="openBoard">LEADERBOARD</button><button class="ghost" id="shareSite">SHARE WORDLAUNCH</button></div>
   <details class="how">
     <summary>How scoring works</summary>
     <div class="tiers" id="tiers"></div>
@@ -192,10 +208,19 @@ tr.me td{color:var(--lem);font-weight:700}
     </div>
     <div class="sec"><h2>Your words</h2><div class="small" style="margin-bottom:4px">Open a word to see every answer you gave.</div><div id="breakdown"></div></div>
     <div class="sec" id="lbSec"><div class="row" style="justify-content:space-between;margin-top:8px"><h2 style="margin:0">Leaderboard</h2><div class="seg" style="margin:0"><button id="tToday" aria-pressed="true">Today</button><button id="tAll" aria-pressed="false">All-time</button></div></div><div id="lb" style="margin-top:8px"><p class="small">Loading…</p></div><div id="lbAll" hidden style="margin-top:8px"></div></div>
-    <p class="small" id="countdown" style="text-align:center;margin-top:14px"></p>
+    <div class="nextBox" id="countdown"></div>
   </div>
 </section>
-<div class="dock" id="dock" hidden><button id="again">PRACTICE</button><button class="ghost" id="copy">SHARE</button><button class="ghost" id="toMenu">MENU</button></div>
+<div class="dock" id="dock" hidden><button id="again">PRACTICE</button><button class="ghost" id="copy">SHARE SCORE</button><button class="ghost" id="toMenu">MENU</button></div>
+
+<div class="modal" id="board" hidden role="dialog" aria-modal="true" aria-labelledby="boardH">
+  <div class="in wide">
+    <div class="row" style="justify-content:space-between"><h2 id="boardH" style="margin:0">Leaderboard</h2><button class="ghost x" id="boardX" aria-label="Close">✕</button></div>
+    <div class="seg" style="margin:10px 0 0"><button id="bToday" aria-pressed="true">Today</button><button id="bAll" aria-pressed="false">All-time</button></div>
+    <div id="bBox" style="margin-top:8px"></div><div id="bAllBox" hidden style="margin-top:8px"></div>
+    <p class="small" id="bNext" style="text-align:center;margin:10px 0 0"></p>
+  </div>
+</div>
 
 <div class="modal" id="confirm" hidden>
   <div class="in">
@@ -232,7 +257,7 @@ const ROUND_MS=TEST?4000:20000;
 const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // Daily puzzle: same five words for everyone, picked from the UTC date.
-const today=new Date().toISOString().slice(0,10);
+const today=TETHER.todayKey();
 const dayN=Math.round((Date.parse(today)-Date.UTC(2026,11,1))/864e5)+1;
 const WORDS=TETHER.wordsFor(today);
 
@@ -501,7 +526,7 @@ $('exit').addEventListener('click',()=>{if(mode==='play'){
 $('stay').addEventListener('click',()=>{$('confirm').hidden=true;$('guess').focus()});
 $('leave').addEventListener('click',()=>{$('confirm').hidden=true;const c=cur,wasP=practice;cancelAnimationFrame(timer);menu();if(c&&!wasP){$('go').disabled=true;$('go').textContent='SAVING YOUR FUEL…';commit(c,false).then(()=>{if(mode==='menu')menu();$('go').disabled=false})}});
 $('toMenu').addEventListener('click',menu);
-addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('confirm').hidden)$('stay').click();else if(mode!=='menu')$('exit').click()}});
+addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('board').hidden)$('boardX').click();else if(!$('confirm').hidden)$('stay').click();else if(mode!=='menu')$('exit').click()}});
 
 // ---------- End of game ----------
 function finish(){
@@ -512,10 +537,11 @@ function finish(){
   $('breakdown').innerHTML=rounds.map((r,i)=>{const b=best(r),top=r.w.filter(w=>(w[1]??0)===b)[0];
     return`<details class="res t${b}"><summary><span class="n">${i+1}</span>${ic(b)}<span><span class="t">${esc(r.t)}</span><br><span class="a">${top?esc(top[0]):'No answers'}</span></span><em>${kmS(r.s)}</em><span class="car">▸</span></summary><div class="rows">${r.w.slice().sort((a,b2)=>(b2[1]??0)-(a[1]??0)).map(w=>row(w[0],w[1]??0)).join('')||'<span class="small">No words</span>'}</div></details>`}).join('');
   $('again').textContent=practice?'PRACTICE AGAIN':'PRACTICE';$('lbSec').hidden=practice;$('countdown').hidden=practice;
-  const share=`Wordlaunch ${practice?'practice':'#'+dayN}: ${fmtP(tot)} from Earth\n${whereText(tot)}\n`+rounds.map(r=>`${r.t} +${kmS(r.s)}`).join(' · ')+`\n${location.origin}`;
-  $('copy').textContent='SHARE';$('copy').onclick=async()=>{try{await navigator.clipboard.writeText(share);$('copy').textContent='COPIED'}catch(e){$('copy').textContent='COPY FAILED'}};
+  const EMO=['🔴','🟢','🟤','⚪','🟡','🟣'];
+  const share=`Wordlaunch ${practice?'practice':'#'+dayN} 🚀 ${fmtP(tot)} from Earth\n${rounds.map(r=>r.w.length?EMO[best(r)]:'⚫').join('')} ${whereText(tot)}`;
+  $('copy').textContent='SHARE SCORE';$('copy').onclick=()=>shareOut({title:'Wordlaunch',text:share,url:location.origin},$('copy'),'COPIED');
   if(practice)return;
-  const cd=()=>{const ms=Date.parse(today)+864e5-Date.now();$('countdown').textContent=ms>0?`Next launch in ${Math.floor(ms/36e5)}h ${Math.floor(ms/6e4)%60}m`:'New words are ready: reload the page'};cd();clearInterval(finish.iv);finish.iv=setInterval(cd,30000);
+  tick();
   leaderboard(tot,cnt);
 }
 function curve(scores,mine){
@@ -532,6 +558,39 @@ function curve(scores,mine){
   <div style="position:relative;height:18px;font:700 12px 'Chakra Petch',sans-serif;color:#ffe14d"><span style="position:absolute;left:${(mxp/6).toFixed(1)}%;transform:translateX(-50%)">YOU</span></div>
   <div class="row" style="justify-content:space-between;font:500 12px 'Chakra Petch',sans-serif;color:var(--soft)"><span>0 km</span><span>${scores.length} traveller${scores.length===1?'':'s'} today</span><span>${esc(fmtP(mx))}</span></div><p id="beat"></p>`}
 for(const[id,o]of[['tToday','lb'],['tAll','lbAll']])$(id).addEventListener('click',()=>{for(const[i2,o2]of[['tToday','lb'],['tAll','lbAll']]){$(i2).setAttribute('aria-pressed',String(i2===id));$(o2).hidden=o2!==o}});
+// ---------- Countdown to the next daily ----------
+const hms=ms=>{const t=Math.max(0,Math.floor(ms/1000));return [Math.floor(t/3600),Math.floor(t/60)%60,t%60].map(n=>String(n).padStart(2,'0')).join(':')};
+function tick(){const ms=TETHER.msToNext();
+  if(TETHER.todayKey()!==today){const t='A new daily is ready: reload the page';$('countdown').innerHTML=esc(t);$('menuNext').textContent=t;$('bNext').textContent=t;return}
+  $('countdown').innerHTML=`Next daily in<b>${hms(ms)}</b>`;$('bNext').textContent=`Next daily in ${hms(ms)}`;
+  const done=(store.get(dk(dispName()))||[]).length>=5;$('menuNext').hidden=!(done&&!practice&&mode==='menu');if(done)$('menuNext').textContent=`Next daily in ${hms(ms)}`}
+setInterval(tick,1000);
+
+// ---------- Leaderboard tables (results page and menu) ----------
+function boardHtml(T,A,meNote){
+  const today=(meNote||'')+(T.rank?`<p>You're <b>#${T.rank}</b> of ${T.count} today.</p>`:`<p>${T.count?`${T.count} traveller${T.count===1?'':'s'} so far today.`:'No one has finished today yet. Be the first!'}</p>`)+(T.top.length?`<table><thead><tr><th>#</th><th>Traveller</th><th class="n">Distance</th></tr></thead><tbody>${T.top.map(d=>`<tr class="${d.me?'me':''}"><td>${d.rank}</td><td>${esc(String(d.name||'Traveller').slice(0,20))}</td><td class="n">${fmtP(Number(d.score)||0)}</td></tr>`).join('')}</tbody></table>`:'');
+  const all=`<p>${A.rank?`You're <b>#${A.rank}</b> of ${A.count} travellers all-time. `:''}${A.count?`Average of all travellers: ${fmtP(A.avg)} (${esc(whereText(A.avg))}).`:'No results yet.'}</p>`+(A.top.length?`<table><thead><tr><th>#</th><th>Traveller</th><th class="n">Games</th><th class="n">Average</th><th class="n">Best</th></tr></thead><tbody>${A.top.map(d=>`<tr class="${d.me?'me':''}"><td>${d.rank}</td><td>${esc(String(d.name||'Traveller').slice(0,20))}</td><td class="n">${Number(d.games)||0}</td><td class="n">${fmtP(Number(d.avg)||0)}</td><td class="n">${fmtP(Number(d.best)||0)}</td></tr>`).join('')}</tbody></table>`:'');
+  return {today,all}}
+async function openBoard(){
+  $('board').hidden=false;$('boardX').focus();$('bBox').innerHTML=$('bAllBox').innerHTML='<p class="small">Loading…</p>';tick();
+  try{const r=await fetch(`/api/leaderboard?device=${encodeURIComponent(device)}`);const d=await r.json();if(!r.ok)throw 0;
+    const h=boardHtml(d.today,d.all);$('bBox').innerHTML=h.today;$('bAllBox').innerHTML=h.all}
+  catch(e){$('bBox').innerHTML=$('bAllBox').innerHTML='<p class="small">Couldn\'t reach the leaderboard right now. Try again in a moment.</p>'}}
+$('openBoard').addEventListener('click',openBoard);
+$('boardX').addEventListener('click',()=>{$('board').hidden=true;$('openBoard').focus()});
+$('board').addEventListener('click',e=>{if(e.target===$('board'))$('boardX').click()});
+for(const[id,o]of[['bToday','bBox'],['bAll','bAllBox']])$(id).addEventListener('click',()=>{for(const[i2,o2]of[['bToday','bBox'],['bAll','bAllBox']]){$(i2).setAttribute('aria-pressed',String(i2===id));$(o2).hidden=o2!==o}});
+
+// ---------- Sharing ----------
+async function shareOut(data,btn,doneLabel){
+  // Phones get the system share sheet; computers copy to the clipboard.
+  const label=btn.textContent;
+  try{if(navigator.share&&matchMedia('(pointer:coarse)').matches){await navigator.share(data);return}
+    await navigator.clipboard.writeText(data.text+(data.url?'\n'+data.url:''));btn.textContent=doneLabel}
+  catch(e){if(e&&e.name==='AbortError')return;btn.textContent='COPY FAILED'}
+  setTimeout(()=>btn.textContent=label,2000)}
+$('shareSite').addEventListener('click',()=>shareOut({title:'Wordlaunch',text:'Wordlaunch: a daily word game where your words fuel a rocket. How far from Earth can you get?',url:location.origin},$('shareSite'),'LINK COPIED'));
+
 async function leaderboard(tot,cnt){
   const box=$('lb'),all=$('lbAll');box.innerHTML='<p class="small">Loading…</p>';all.innerHTML='<p class="small">Loading…</p>';
   let data;
@@ -545,8 +604,8 @@ async function leaderboard(tot,cnt){
   if(off&&off.name&&nk(off.name)!==nk(playName)){const rs=store.get(dk(playName))||rounds;store.set(dk(off.name),rs);store.set(dk(playName),[]);playName=off.name;store.set('tether-name',playName);$('name').value=playName}
   const T=data.today,A=data.all,mine=off?off.score:tot;
   if(T.rank){curve(T.scores,mine);const beat=T.scores.filter(s=>s<mine).length;$('beat').textContent=T.count>1?`Farther than ${Math.round(beat/(T.count-1)*100)}% of today's travellers`:'You are the first traveller today'}
-  box.innerHTML=(off&&off.renamed?`<p class="small">Someone took that name just before you finished, so you're on the board as <b>${esc(off.name)}</b>.</p>`:'')+(T.rank?`<p>You're <b>#${T.rank}</b> of ${T.count} today.</p>`:'')+`<table><thead><tr><th>#</th><th>Traveller</th><th class="n">Distance</th></tr></thead><tbody>${T.top.map(d=>`<tr class="${d.me?'me':''}"><td>${d.rank}</td><td>${esc(String(d.name||'Traveller').slice(0,20))}</td><td class="n">${fmtP(Number(d.score)||0)}</td></tr>`).join('')}</tbody></table>`;
-  all.innerHTML=`<p>${A.rank?`You're <b>#${A.rank}</b> of ${A.count} travellers all-time. `:''}Average of all travellers: ${fmtP(A.avg)} (${esc(whereText(A.avg))}).</p><table><thead><tr><th>#</th><th>Traveller</th><th class="n">Games</th><th class="n">Average</th><th class="n">Best</th></tr></thead><tbody>${A.top.map(d=>`<tr class="${d.me?'me':''}"><td>${d.rank}</td><td>${esc(String(d.name||'Traveller').slice(0,20))}</td><td class="n">${Number(d.games)||0}</td><td class="n">${fmtP(Number(d.avg)||0)}</td><td class="n">${fmtP(Number(d.best)||0)}</td></tr>`).join('')}</tbody></table>`;
+  const h=boardHtml(T,A,off&&off.renamed?`<p class="small">Someone took that name just before you finished, so you're on the board as <b>${esc(off.name)}</b>.</p>`:'');
+  box.innerHTML=h.today;all.innerHTML=h.all;
 }
 menu();cam=camT;
 

@@ -5,6 +5,7 @@ const T = require('../public/game.js');
 const db = require('../lib/db.js');
 const { judge } = require('../lib/judge.js');
 const { body, send } = require('../lib/http.js');
+const { rankings } = require('../lib/rank.js');
 
 const cleanName = n => String(n || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 20) || 'Traveller';
 
@@ -12,7 +13,7 @@ module.exports = async (req, res) => {
   if (req.method !== 'POST') return send(res, 405, { error: 'POST only' });
   if (!db.configured()) return send(res, 503, { error: 'leaderboard not configured' });
   const b = await body(req);
-  const today = T.todayUTC(), yest = new Date(Date.now() - 864e5).toISOString().slice(0, 10);
+  const today = T.todayKey(), yest = T.todayKey(Date.now() - 864e5);
   const day = String(b.day || '');
   if (day !== today && day !== yest) return send(res, 400, { error: 'that daily has closed' });
   const device = String(b.device || '');
@@ -52,24 +53,8 @@ module.exports = async (req, res) => {
       run = (await db.getRun(day, device, finalKey)) || run; // if two tabs raced, keep whichever landed first
     }
 
-    const list = (await db.dayRuns(day)).sort((a, x) => x.score - a.score || String(a.created_at).localeCompare(String(x.created_at)));
-    const me = list.findIndex(r => r.device === device && r.name_key === finalKey);
-    const ps = (await db.allTime()).sort((a, x) => x.avg - a.avg || x.games - a.games);
-    const mi = ps.findIndex(p => p.device === device && p.name_key === finalKey);
-    const pub = (r, i, isMe) => ({ rank: i + 1, name: r.name, me: isMe });
-    send(res, 200, {
-      official: { score: run.score, rounds: run.rounds, name: run.name || finalName, renamed },
-      today: {
-        count: list.length, rank: me + 1,
-        scores: list.slice(0, 5000).map(r => r.score),
-        top: list.slice(0, 50).map((r, i) => ({ ...pub(r, i, i === me), score: r.score })),
-      },
-      all: {
-        count: ps.length, rank: mi + 1,
-        avg: ps.length ? Math.round(ps.reduce((a, p) => a + p.avg, 0) / ps.length) : 0,
-        top: ps.slice(0, 100).map((p, i) => ({ ...pub(p, i, i === mi), games: p.games, avg: p.avg, best: p.best })),
-      },
-    });
+    const r = await rankings(day, x => x.device === device && x.name_key === finalKey);
+    send(res, 200, { official: { score: run.score, rounds: run.rounds, name: run.name || finalName, renamed }, ...r });
   } catch (e) {
     console.error(e);
     send(res, 500, { error: 'leaderboard unavailable' });

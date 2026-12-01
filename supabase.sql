@@ -36,3 +36,8 @@ create or replace view players with (security_invoker = true) as
 -- Lock the tables: with RLS on and no policies, only the site's server (secret key) can read or write.
 alter table judgments enable row level security;
 alter table runs enable row level security;
+
+-- Let the site's server (secret key) use the tables. New Supabase projects no longer do this automatically.
+grant select, insert on public.judgments to service_role;
+grant select, insert on public.runs to service_role;
+grant select on public.players to service_role;

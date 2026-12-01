@@ -56,6 +56,13 @@ function wordsFor(day){
     while(pick.length<5){const i=Math.floor(r()*pool.length);pick.push(pool.splice(i,1)[0])}
     memo.set(d,pick)}
   return memo.get(n)}
-const todayUTC=()=>new Date().toISOString().slice(0,10);
-return {POOL,EXTRA,ALL,ALLSET,LEX,PTS,norm,key,rng,dayNum,wordsFor,todayUTC};
+// When a new daily starts: RESET_HOUR o'clock in RESET_TZ, every day (0 = midnight, 12 = noon).
+const RESET_TZ='America/New_York',RESET_HOUR=0;
+function wall(t){const o={};for(const x of new Intl.DateTimeFormat('en-CA',{timeZone:RESET_TZ,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).formatToParts(new Date(t)))o[x.type]=x.value;return o}
+// Today's daily, as a date like 2026-12-01.
+function todayKey(t=Date.now()){const p=wall(t-RESET_HOUR*36e5);return `${p.year}-${p.month}-${p.day}`}
+// Milliseconds until the next daily starts.
+function msToNext(t=Date.now()){const p=wall(t);let s=(RESET_HOUR-+p.hour)*3600-(+p.minute)*60-(+p.second);if(s<=0)s+=86400;return s*1000-(t%1000)}
+const todayUTC=()=>todayKey();
+return {POOL,EXTRA,ALL,ALLSET,LEX,PTS,norm,key,rng,dayNum,wordsFor,todayKey,todayUTC,msToNext,RESET_TZ,RESET_HOUR};
 });
