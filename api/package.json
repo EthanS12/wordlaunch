@@ -1,0 +1,8 @@
+{
+  "name": "wordlaunch",
+  "private": true,
+  "description": "Wordlaunch: a daily related-words game. Type words, fuel the rocket, see how far from Earth you get.",
+  "scripts": { "dev": "node dev-server.js" },
+  "engines": { "node": ">=20" },
+  "dependencies": { "@anthropic-ai/sdk": "^1.15.0" }
+}
